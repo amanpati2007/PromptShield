@@ -1,114 +1,157 @@
-# PromptShield
+<div align="center">
 
-**100% offline zero-trust PII & secret firewall for AI prompts and config files.**
+<img src="docs/assets/hero-scanner.svg" width="100%" alt="PromptShield Hero Banner" />
 
-PromptShield sits locally between your clipboard/files and cloud AI tools. It scans prompts, logs, `.env` configs, `.json`, `.csv`, and `.txt` files entirely in memory on your machine, replaces sensitive secrets and PII with deterministic reversible tags (`[API_KEY_1]`) or one-way `[REDACTED]` placeholders, scores privacy risk (`0–100`), and lets you locally unmask AI responses without a single byte leaving your computer.
+<br />
+
+[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-0EA5E9?style=flat-square&labelColor=0D1117)](https://github.com/amanpati2007/PromptShield/releases/tag/v1.0.0)
+![Platform Windows x64](https://img.shields.io/badge/Platform-Windows_x64-1E293B?style=flat-square&labelColor=0D1117)
+![Crypto AES-256-GCM + TOTP](https://img.shields.io/badge/Crypto-AES--256--GCM_%2B_TOTP-14B8A6?style=flat-square&labelColor=0D1117)
+![Network 100% Offline](https://img.shields.io/badge/Network-100%25_Offline_(0_Requests)-10B981?style=flat-square&labelColor=0D1117)
+![Stack Electron TypeScript React](https://img.shields.io/badge/Stack-Electron_%E2%80%A2_TypeScript_%E2%80%A2_React-334155?style=flat-square&labelColor=0D1117)
+![Tests 25 Passing](https://img.shields.io/badge/Tests-25_Passing-10B981?style=flat-square&labelColor=0D1117)
+
+<p>
+  <a href="https://github.com/amanpati2007/PromptShield/releases/download/v1.0.0/PromptShield-Portable-1.0.0.exe"><strong>Download Portable .exe</strong></a>
+  &nbsp;&bull;&nbsp;
+  <a href="https://github.com/amanpati2007/PromptShield/releases/download/v1.0.0/PromptShield-Setup-1.0.0.exe"><strong>Download Installer .exe</strong></a>
+  &nbsp;&bull;&nbsp;
+  <a href="#dual-mode-trust-architecture"><strong>Security Architecture</strong></a>
+  &nbsp;&bull;&nbsp;
+  <a href="#quick-start--verification"><strong>Build Locally</strong></a>
+</p>
+
+</div>
 
 ---
 
-## Why PromptShield?
+## Overview & Why PromptShield
 
-Developers routinely paste stack traces, `.env` secrets, JWTs, private keys, and customer PII (emails, IPv4s, Aadhaar, PAN, UPI IDs) into LLMs. Browser extensions and cloud proxies either transmit raw payloads over the network or lack strict cryptographic isolation.
+PromptShield is a 100% offline Windows desktop security workbench that inspects AI prompts, stack traces, and configuration files locally before anything leaves your machine. It pairs deterministic regex rules (including regional Indian PII) with Shannon entropy scoring, replacing sensitive strings with reversible `[CATEGORY_N]` tags or one-way `[REDACTED]` markers and allowing instant local unmasking of AI responses. All cryptography, secret storage, and file I/O execute exclusively inside Electron's isolated main process with outbound network traffic hard-blocked.
 
-PromptShield is built as an **air-gapped Electron desktop workbench** where:
-- **Zero outbound network calls** are allowed at both the Content-Security-Policy (`connect-src 'none'`) and Electron `session.defaultSession.webRequest` layers.
-- **Zero Node/Crypto exposure** exists in the renderer (`contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, typed `preload.cjs` IPC bridge only).
-- **All cryptography, scanning, secret maps, and file I/O** execute strictly inside Electron's main process.
+<!-- DROP DEMO CLIP HERE
+Replace this comment block with a screen recording when ready:
+<p align="center">
+  <img src="docs/assets/demo.gif" width="95%" alt="PromptShield Live Demo" />
+</p>
+-->
 
 ---
 
-## Security Architecture & Privacy Modes
+## Dual-Mode Trust Architecture
 
-At launch, the **Pre-Session Privacy Gate** requires selecting one of two isolated operating modes:
+<div align="center">
+  <img src="docs/assets/dual-mode-flow.svg" width="100%" alt="PromptShield Dual-Mode Trust Architecture" />
+</div>
 
-| Property | Hard Mode (Zero-Trace Burn) | Easy Mode (Encrypted Local Vault) |
+<br />
+
+| Security Dimension | Hard Mode (Zero-Trace Burn) | Easy Mode (Encrypted Vault) |
 | :--- | :--- | :--- |
-| **Storage Footprint** | **RAM-only `Map`** (`electron/security/ramStore.ts`). Zero disk writes, zero temp files, never touches `vault.enc`. | Encrypted `vault.enc` inside Electron `userData` (`electron/security/easyVault.ts`). |
-| **Encryption & KDF** | N/A (ephemeral memory only) | Async **PBKDF2-HMAC-SHA256** (600,000 iterations, random 16B salt, 32B key) + **AES-256-GCM** with fresh random 12B IV per save. |
-| **2FA Authentication** | Immediate entry | **Offline RFC 6238 TOTP** (20B Base32 secret stored *inside* encrypted `vault.enc`, HMAC-SHA1, ±1 step / ±30s drift, constant-time `timingSafeEqual`). |
-| **Brute-Force Throttle** | N/A | 5 consecutive failed unlock attempts trigger a **30-second cooldown**; uniform error prevents passcode vs. TOTP oracle leaks. |
-| **One-Way `[REDACTED]`** | Does not store reversible tokens | Does not write or update `vault.enc` on disk. |
-| **Exit / Wipe Behavior** | **Nuke Session** wipes all RAM maps, counters, and UI buffers immediately. | **Lock & Exit** zeroes derived key & salt Buffers (`fill(0)`), wipes entries from RAM, and clears timed drawer reveals. |
+| **Persistence** | Strictly volatile RAM `Map` (`0` bytes written to disk) | Encrypted `vault.enc` (`PSV1`) in Electron `userData` |
+| **Vault Isolation** | Never reads, imports, or touches `vault.enc` | Re-encrypts atomically only on Reversible scans or deletes |
+| **Authentication** | Immediate zero-trace session entry | Master Passcode + offline 6-digit RFC 6238 Google Authenticator TOTP |
+| **Key Derivation** | N/A (ephemeral session memory) | Async PBKDF2-HMAC-SHA256 (`600,000` iterations, `16B` random salt) |
+| **One-Way `[REDACTED]`** | Skips RAM token map insertion | Leaves `vault.enc` completely untouched on disk |
+| **Exit / Wipe Action** | **Nuke Session** wipes all RAM maps & UI state immediately | **Lock & Exit** zeroes key/salt Buffers (`fill(0)`) & clears reveals |
 
-### `vault.enc` (`PSV1`) Binary Format
+---
 
-```text
-+------------+--------------+-----------+-----------+----------------+--------------------+
-| Magic (4B) | Version (1B) | Salt (16B)|  IV (12B) | GCM Tag (16B)  | Ciphertext (UTF-8) |
-|   "PSV1"   |     0x01     |  Random   | Fresh/Save|  Auth Tag      | Encrypted Vault JSON|
-+------------+--------------+-----------+-----------+----------------+--------------------+
-|<----------------- 33-byte Authenticated Header (GCM AAD) --------->|
+## Process & Offline Isolation
+
+Every untrusted UI interaction stays quarantined inside a sandboxed Chromium renderer with zero Node access and zero outbound networking, communicating strictly over a typed `contextBridge` API (`window.promptShield`):
+
+```mermaid
+flowchart LR
+  R["Renderer UI (sandbox: true, connect-src 'none')"]
+  P["Typed Preload Bridge (contextBridge)"]
+  M["Main Process Controller"]
+  N["networkGuard (Blocks HTTP/HTTPS/WS/FTP)"]
+  S["Hybrid Scanner + Memory Scrubber"]
+  H["Hard Mode RAM Map (0 Disk Writes)"]
+  E["Easy Mode Vault (AES-256-GCM + TOTP)"]
+  X["Outbound Internet / Telemetry (DENIED)"]
+
+  R <-->|"Explicit Typed IPC Only"| P
+  P <-->|"Origin-Verified Frames"| M
+  M --- S
+  M --- H
+  M --- E
+  M --- N
+  N -.->|"Hard Blocked"| X
 ```
 
-- **Atomic Writes**: Writes to `vault.enc.tmp` (mode `0o600`), calls `fsync()`, and atomically renames over `vault.enc` with bounded Windows `EPERM`/`EBUSY` retry protection.
-- **Monotonic Token Counters**: `categoryCounters` persists inside the encrypted JSON payload so deleted token indices (e.g., `[API_KEY_2]`) are never recycled for different secrets later.
-- **Timed Reveal Hygiene**: The **Vault Drawer** keeps values masked (`••••••••••••`) with truncated previews; clicking **Reveal** fetches one secret on demand via IPC with a **15-second auto-hide timer** cleared immediately on close or lock.
+---
+
+## Cryptographic Specification (`PSV1`)
+
+<div align="center">
+  <img src="docs/assets/psv1-format.svg" width="100%" alt="PromptShield PSV1 Binary Vault Layout" />
+</div>
+
+<details>
+<summary><strong>Deep Dive: Key Derivation, 33-Byte AAD, Atomic Writes &amp; 2FA Throttle</strong></summary>
+
+1. **Key Derivation (`electron/security/vaultCrypto.ts`)**: Derives a 32-byte AES-256 key from the user's Master Passcode using Node's native async `crypto.pbkdf2` (`600,000` iterations, `SHA-256`, random `16B` salt).
+2. **Authenticated Encryption (`PSV1`)**: Encrypts the JSON payload (`{ version: 1, totpSecret, createdAt, updatedAt, categoryCounters, entries }`) using `aes-256-gcm` with a fresh random `12B` IV on every save, binding the entire 33-byte header (`"PSV1"` + version + salt + IV) as GCM Additional Authenticated Data (AAD).
+3. **Crash-Safe Atomic Writes**: Writes encrypted bytes to `vault.enc.tmp` (mode `0o600`), calls `fileHandle.sync()`, and atomically renames over `vault.enc` with bounded retry handling on Windows `EPERM`/`EBUSY`.
+4. **Offline RFC 6238 TOTP & Throttle (`electron/security/totp.ts`, `easyVault.ts`)**: Generates a 20-byte Base32 secret (`otpauth://` QR via offline `qrcode.toDataURL`) stored *inside* the encrypted payload. Verification checks `[-1, 0, +1]` 30-second steps using `crypto.timingSafeEqual`. Five consecutive failed unlock attempts trigger a 30-second cooldown with a uniform authentication error so neither factor leaks separately.
+5. **Memory Hygiene & Vault Drawer**: Monotonic `categoryCounters` prevent token index reuse after entry deletions. Closing the Vault Drawer or clicking **Lock & Exit** cancels the 15-second plaintext reveal timer, clears revealed values from React state, and zeroes out derived key & salt Buffers (`fill(0)`) in main-process RAM.
+
+</details>
 
 ---
 
-## Hybrid Local Scanner Engine
+## Hybrid Local Scanner Matrix
 
-Pure TypeScript engine (`shared/scanner/`) combining deterministic regex rules, checksums, and Shannon entropy analysis:
-
-| Category | Tag Prefix | Detection Method & Notes |
+| Detector Group | Categories & Tags | Detection Mechanism |
 | :--- | :--- | :--- |
-| **Private Key Blocks** | `[PRIVATE_KEY_N]` | Multi-line PEM headers (`RSA`, `EC`, `DSA`, `OPENSSH`, `PGP`, `ENCRYPTED`) |
-| **OpenAI / Stripe Keys** | `[API_KEY_N]` | `sk-...` (`sk-proj-`, `sk-svcacct-`, `sk_live_`, `rk_live_`, etc.) |
-| **GitHub Tokens** | `[GITHUB_TOKEN_N]` | `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_` |
-| **Google API Keys** | `[GOOGLE_KEY_N]` | `AIza...` (39-character keys) |
-| **AWS Access Keys** | `[AWS_KEY_N]` | `AKIA...`, `ASIA...`, `AROA...`, etc. |
-| **JSON Web Tokens** | `[JWT_N]` | Signed 3-part `eyJ...` Bearer/JWT strings |
-| **Indian Aadhaar** | `[AADHAAR_N]` | 12-digit `[2–9]...` patterns with UUID exclusion & **Verhoeff checksum** metadata |
-| **Indian PAN** | `[PAN_N]` | `[A-Z]{5}[0-9]{4}[A-Z]` |
-| **Indian UPI IDs** | `[UPI_ID_N]` | Restricted to curated NPCI/bank PSP handles (`@okicici`, `@ybl`, `@paytm`, `@oksbi`, etc.) so dev strings like `root@localhost` or `vite@latest` do not false-positive |
-| **Emails & IPv4** | `[EMAIL_N]`, `[IPV4_N]` | Validated addresses excluding software versions (`v1.2.3.4`) |
-| **Unknown Secrets** | `[HIGH_ENTROPY_SECRET_N]` | Base-2 Shannon entropy scorer (`H = -Σ p log₂ p`) with URL, path, UUID, and camelCase exclusions |
-
-### Key Workbench Capabilities
-- **Explicit Commit Hygiene**: `Scan & Mask` (`Ctrl+Enter`) commits tokens to RAM/Vault only on explicit scan—never on partial keystrokes.
-- **Reversible vs. One-Way Toggle**: Switch between deterministic `[CATEGORY_N]` masking and strict one-way `[REDACTED]`.
-- **Single-Pass Exact Unmasking**: Uses `/\[[A-Z0-9_]+_\d+\]/g` so `[TAG_1]` never collides with `[TAG_10]` and `$` characters in secrets restore verbatim.
-- **In-Memory File Scrubber**: Scrubs `.env`, `.txt`, `.json`, and `.csv` payloads up to 5 MB via native dialog or sandbox-safe `Uint8Array` drag-and-drop with zero temporary files written to disk.
+| **Global API & Cloud Keys** | `[API_KEY_N]`, `[GITHUB_TOKEN_N]`, `[GOOGLE_KEY_N]`, `[AWS_KEY_N]` | Deterministic regex rules for `sk-...`, `ghp_...`/`github_pat_...`, `AIza...`, and `AKIA...`/`ASIA...` prefixes (`sk-demo-9f8a••••4c21` truncated previews in UI) |
+| **Tokens & Key Material** | `[JWT_N]`, `[PRIVATE_KEY_N]` | Signed 3-part JWT detection + multi-line PEM private key block matching (`RSA`, `EC`, `DSA`, `OPENSSH`, `PGP`) |
+| **Regional & Indian PII** | `[AADHAAR_N]`, `[PAN_N]`, `[UPI_ID_N]` | 12-digit Aadhaar detection with UUID exclusion & **Verhoeff checksum** flag, PAN format matching, and curated NPCI/bank UPI handle allowlist (`user@okaxis` caught while `root@localhost` & `vite@latest` stay unflagged) |
+| **Network & Identity** | `[EMAIL_N]`, `[IPV4_N]` | Validated email & IPv4 patterns (excluding software versions like `v1.2.3.4`) |
+| **Unknown Secrets** | `[HIGH_ENTROPY_SECRET_N]` | Base-2 Shannon entropy scorer (`H = -Σ p log₂ p`) with URL, filesystem path, UUID, and camelCase identifier exclusions |
+| **In-Memory File Scrubber** | `.env`, `.txt`, `.json`, `.csv` | Native file picker + sandbox-safe `Uint8Array` drag-and-drop (5 MB limit, NUL-byte binary rejection, zero temp files on disk) |
 
 ---
 
-## Development, Testing & Windows Packaging
+## Quick Start & Verification
 
-### Prerequisites
-- **Node.js** 22+ and **npm**
-- Windows 10/11 (x64) for native `.exe` builds
+### 1. Run the Windows Desktop Release (`v1.0.0`)
+Download either **[PromptShield-Portable-1.0.0.exe](https://github.com/amanpati2007/PromptShield/releases/download/v1.0.0/PromptShield-Portable-1.0.0.exe)** (zero-install) or **[PromptShield-Setup-1.0.0.exe](https://github.com/amanpati2007/PromptShield/releases/download/v1.0.0/PromptShield-Setup-1.0.0.exe)** (NSIS installer).
 
-### Local Development & Tests
+<details>
+<summary><strong>Verify SHA-256 Checksums (PowerShell) &amp; SmartScreen Note</strong></summary>
+
+Verify the downloaded binary in PowerShell before running:
 
 ```powershell
-# Install dependencies
+# Installer (.exe)
+(Get-FileHash -Algorithm SHA256 .\PromptShield-Setup-1.0.0.exe).Hash.ToLower()
+# Expected: 3f0c70b96a30a0198a63acba3219224a97e7defe561a9e3dc66b9147e1b58e39
+
+# Portable (.exe)
+(Get-FileHash -Algorithm SHA256 .\PromptShield-Portable-1.0.0.exe).Hash.ToLower()
+# Expected: 7d0fc888715fd2e979e66680a77d2c7842e21279de4345bb4b8fc31f01e0f186
+```
+
+> **Windows SmartScreen Note:** Releases are unsigned (no commercial EV code-signing certificate). On first launch, Microsoft Defender SmartScreen may display an unrecognized app prompt—verify the SHA-256 hash above and click **More info → Run anyway**.
+
+</details>
+
+### 2. Local Development, Tests & Building `.exe`
+
+```powershell
+# Install dependencies (Node.js 22+ required)
 npm install
 
-# Run Electron + Vite hot-reload desktop dev mode
+# Run Electron + Vite desktop dev mode
 npm run dev
 
-# Run TypeScript checks across renderer & Electron main process
+# Run TypeScript checks and full Vitest suite (25 tests)
 npm run typecheck
-
-# Run full Vitest suite (scanner, masking, RAM store, TOTP, vault crypto, Easy Vault)
 npm test
-```
 
-### Build Windows `.exe` Installers
-
-```powershell
-# Fast unpacked Windows directory build -> release/win-unpacked/PromptShield.exe
-npm run dist:dir
-
-# Full Windows NSIS Installer + Portable .exe -> release/
+# Build standalone Windows NSIS Installer & Portable .exe into release/
 npm run dist:win
 ```
-
-Outputs in `release/`:
-- `PromptShield-Setup-1.0.0.exe` — Interactive NSIS Windows installer (customizable directory, Desktop & Start Menu shortcuts)
-- `PromptShield-Portable-1.0.0.exe` — Standalone zero-install portable executable
-- `win-unpacked/PromptShield.exe` — Unpacked ASAR desktop build with custom icon & PE metadata
-
-> [!NOTE]
-> **Windows SmartScreen Notice for Unsigned Builds**
-> Local and open-source `.exe` builds produced without a commercial EV code-signing certificate will trigger a Microsoft Defender SmartScreen prompt on first launch. Click **More info → Run anyway** when verifying locally, or sign the output binary with your own certificate prior to enterprise distribution.

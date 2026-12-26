@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 290" width="960" height="290" role="img" aria-label="PromptShield Dual-Mode Trust Architecture">
+  <style><![CDATA[
+    .sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    @keyframes flowForward {
+      to { stroke-dashoffset: -28; }
+    }
+
+    @keyframes zeroPulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.55; }
+    }
+
+    .pulse-cyan {
+      stroke-dasharray: 8 6;
+      animation: flowForward 1.2s linear infinite;
+    }
+
+    .pulse-crimson {
+      stroke-dasharray: 8 6;
+      animation: flowForward 1.05s linear infinite;
+    }
+
+    .wipe-badge {
+      animation: zeroPulse 2s ease-in-out infinite;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .pulse-cyan, .pulse-crimson, .wipe-badge {
+        animation: none !important;
+      }
+      .pulse-cyan, .pulse-crimson { stroke-dashoffset: 0; }
+      .wipe-badge { opacity: 1; }
+    }
+  ]]></style>
+
+  <!-- Outer Frame -->
+  <rect x="0.5" y="0.5" width="959" height="289" rx="14" fill="#07090D" stroke="rgba(255,255,255,0.08)" />
+
+  <!-- Top Header -->
+  <text x="24" y="29" class="mono" font-size="11" font-weight="700" fill="#94A3B8" letter-spacing="1.2">DUAL-MODE TRUST BOUNDARY ARCHITECTURE (STRICT PROCESS ISOLATION)</text>
+  <line x1="1" y1="42" x2="959" y2="42" stroke="rgba(255,255,255,0.07)" />
+
+  <!-- LEFT LANE: EASY MODE -->
+  <rect x="18" y="56" width="454" height="216" rx="10" fill="#0B121E" stroke="rgba(14,165,233,0.35)" />
+  <rect x="34" y="70" width="128" height="22" rx="5" fill="rgba(14,165,233,0.18)" stroke="rgba(56,189,248,0.45)" />
+  <text x="98" y="85" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#7DD3FC">EASY MODE • VAULT</text>
+  <text x="456" y="85" text-anchor="end" class="mono" font-size="10" fill="#5EEAD4">PERSISTENT REVERSIBLE TOKENS</text>
+
+  <!-- Easy Nodes (Row 1 -> Row 2) -->
+  <rect x="34" y="110" width="180" height="52" rx="8" fill="#0F172A" stroke="rgba(56,189,248,0.4)" />
+  <text x="124" y="132" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F1F5F9">Scan &amp; Mask</text>
+  <text x="124" y="150" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">Reversible [TAG_N] only</text>
+
+  <line x1="214" y1="136" x2="266" y2="136" stroke="#0EA5E9" stroke-width="2" class="pulse-cyan" />
+  <polygon points="266,131 276,136 266,141" fill="#38BDF8" />
+
+  <rect x="276" y="110" width="180" height="52" rx="8" fill="#0F172A" stroke="rgba(56,189,248,0.4)" />
+  <text x="366" y="132" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F1F5F9">PBKDF2 (600k)</text>
+  <text x="366" y="150" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">SHA-256 + 16B Random Salt</text>
+
+  <!-- Connector down from PBKDF2 to AES-256-GCM -->
+  <path d="M 366 162 L 366 182 L 366 196" fill="none" stroke="#14B8A6" stroke-width="2" class="pulse-cyan" />
+  <polygon points="361,196 366,204 371,196" fill="#2DD4BF" />
+
+  <rect x="276" y="204" width="180" height="52" rx="8" fill="#0F172A" stroke="rgba(20,184,166,0.5)" />
+  <text x="366" y="226" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F1F5F9">AES-256-GCM + 2FA</text>
+  <text x="366" y="244" text-anchor="middle" class="mono" font-size="10" fill="#5EEAD4">TOTP Inside Encrypted JSON</text>
+
+  <!-- Connector right-to-left from AES-256-GCM to vault.enc -->
+  <line x1="276" y1="230" x2="224" y2="230" stroke="#14B8A6" stroke-width="2" class="pulse-cyan" />
+  <polygon points="224,225 214,230 224,235" fill="#2DD4BF" />
+
+  <rect x="34" y="204" width="180" height="52" rx="8" fill="#082F49" stroke="rgba(45,212,191,0.65)" />
+  <text x="124" y="226" text-anchor="middle" class="mono" font-size="12.5" font-weight="700" fill="#E0F2FE">vault.enc (PSV1)</text>
+  <text x="124" y="244" text-anchor="middle" class="mono" font-size="10" fill="#99F6E4">Atomic .tmp + fsync + fill(0)</text>
+
+  <!-- RIGHT LANE: HARD MODE -->
+  <rect x="488" y="56" width="454" height="216" rx="10" fill="#140B12" stroke="rgba(225,29,72,0.42)" />
+  <rect x="504" y="70" width="170" height="22" rx="5" fill="rgba(225,29,72,0.18)" stroke="rgba(244,63,94,0.5)" />
+  <text x="589" y="85" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#FDA4AF">HARD MODE • ZERO-TRACE</text>
+
+  <rect x="812" y="70" width="114" height="22" rx="5" fill="rgba(244,63,94,0.15)" stroke="rgba(244,63,94,0.45)" class="wipe-badge" />
+  <text x="869" y="85" text-anchor="middle" class="mono" font-size="9.5" font-weight="700" fill="#FECDD3">0 BYTES ON DISK</text>
+
+  <!-- Hard Nodes (Clean 3-step horizontal pipeline + lock isolation footer) -->
+  <rect x="504" y="122" width="122" height="62" rx="8" fill="#1A1019" stroke="rgba(244,63,94,0.45)" />
+  <text x="565" y="147" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">Scan &amp; Mask</text>
+  <text x="565" y="166" text-anchor="middle" class="mono" font-size="9.5" fill="#FDA4AF">Prompt / File</text>
+
+  <line x1="626" y1="153" x2="650" y2="153" stroke="#E11D48" stroke-width="2" class="pulse-crimson" />
+  <polygon points="650,148 660,153 650,158" fill="#F43F5E" />
+
+  <rect x="660" y="122" width="124" height="62" rx="8" fill="#1A1019" stroke="rgba(244,63,94,0.5)" />
+  <text x="722" y="147" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F8FAFC">Volatile RAM Map</text>
+  <text x="722" y="166" text-anchor="middle" class="mono" font-size="9.5" fill="#FDA4AF">Main Process Only</text>
+
+  <line x1="784" y1="153" x2="808" y2="153" stroke="#E11D48" stroke-width="2" class="pulse-crimson" />
+  <polygon points="808,148 818,153 808,158" fill="#F43F5E" />
+
+  <rect x="818" y="122" width="108" height="62" rx="8" fill="#3B0D1B" stroke="rgba(251,113,133,0.75)" />
+  <text x="872" y="147" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FFE4E6">Nuke Session</text>
+  <text x="872" y="166" text-anchor="middle" class="mono" font-size="9.5" fill="#FECDD3">Instant Wipe</text>
+
+  <!-- Hard Mode Isolation Guarantee Bar -->
+  <rect x="504" y="206" width="422" height="48" rx="8" fill="#110910" stroke="rgba(244,63,94,0.25)" />
+  <text x="520" y="226" class="mono" font-size="10.5" font-weight="700" fill="#FDA4AF">ISOLATION GUARANTEE:</text>
+  <text x="520" y="243" class="sans" font-size="11.5" fill="#CBD5E1">
+    Never imports, reads, or touches vault.enc • Temp files strictly prohibited
+  </text>
+</svg>

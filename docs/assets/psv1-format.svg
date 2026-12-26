@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 150" width="960" height="150" role="img" aria-label="PromptShield PSV1 Binary Vault Format Specification">
+  <defs>
+    <linearGradient id="aadSweepGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="rgba(56,189,248,0)" />
+      <stop offset="50%" stop-color="rgba(56,189,248,0.22)" />
+      <stop offset="100%" stop-color="rgba(56,189,248,0)" />
+    </linearGradient>
+    <clipPath id="aadClip">
+      <rect x="20" y="54" width="468" height="58" rx="8" />
+    </clipPath>
+  </defs>
+
+  <style><![CDATA[
+    .sans { font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+
+    @keyframes aadSweep {
+      0% { transform: translateX(-160px); opacity: 0; }
+      18% { opacity: 1; }
+      72% { transform: translateX(480px); opacity: 1; }
+      85%, 100% { transform: translateX(520px); opacity: 0; }
+    }
+
+    @keyframes aadGlow {
+      0%, 100% { opacity: 0.78; }
+      50% { opacity: 1; }
+    }
+
+    .aad-beam { animation: aadSweep 4.8s ease-in-out infinite; }
+    .aad-label { animation: aadGlow 4.8s ease-in-out infinite; }
+
+    @media (prefers-reduced-motion: reduce) {
+      .aad-beam, .aad-label { animation: none !important; }
+      .aad-beam { opacity: 0; }
+      .aad-label { opacity: 1; }
+    }
+  ]]></style>
+
+  <!-- Canvas -->
+  <rect x="0.5" y="0.5" width="959" height="149" rx="12" fill="#07090D" stroke="rgba(255,255,255,0.08)" />
+
+  <!-- Top AAD Bracket (33-Byte Authenticated Header) -->
+  <path d="M 22 46 L 22 36 L 486 36 L 486 46" fill="none" stroke="#38BDF8" stroke-width="1.5" class="aad-label" />
+  <rect x="122" y="13" width="264" height="20" rx="5" fill="#0B192C" stroke="rgba(56,189,248,0.5)" class="aad-label" />
+  <text x="254" y="27" text-anchor="middle" class="mono" font-size="10.5" font-weight="700" fill="#7DD3FC">33-Byte Authenticated Header (GCM AAD)</text>
+
+  <text x="940" y="27" text-anchor="end" class="mono" font-size="10.5" fill="#64748B">vault.enc • Minimum 49 Bytes</text>
+
+  <!-- Binary Segments Row (y=54..112) -->
+  <!-- 1: 4B Magic "PSV1" (x=20..120, w=100) -->
+  <rect x="20" y="54" width="100" height="58" rx="6" fill="#0C1B2E" stroke="rgba(56,189,248,0.55)" />
+  <text x="70" y="78" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#E0F2FE">&quot;PSV1&quot;</text>
+  <text x="70" y="98" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">4B Magic</text>
+
+  <!-- 2: 1B Version (x=124..204, w=80) -->
+  <rect x="124" y="54" width="80" height="58" rx="6" fill="#0C1B2E" stroke="rgba(56,189,248,0.45)" />
+  <text x="164" y="78" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#E0F2FE">0x01</text>
+  <text x="164" y="98" text-anchor="middle" class="mono" font-size="10" fill="#7DD3FC">1B Ver</text>
+
+  <!-- 3: 16B Salt (x=208..346, w=138) -->
+  <rect x="208" y="54" width="138" height="58" rx="6" fill="#0B2235" stroke="rgba(14,165,233,0.55)" />
+  <text x="277" y="78" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F0F9FF">PBKDF2 Salt</text>
+  <text x="277" y="98" text-anchor="middle" class="mono" font-size="10" fill="#38BDF8">16B Random</text>
+
+  <!-- 4: 12B Fresh IV (x=350..488, w=138) -->
+  <rect x="350" y="54" width="138" height="58" rx="6" fill="#0B2532" stroke="rgba(20,184,166,0.6)" />
+  <text x="419" y="78" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F0FDFA">Fresh IV</text>
+  <text x="419" y="98" text-anchor="middle" class="mono" font-size="10" fill="#5EEAD4">12B / Save</text>
+
+  <!-- Animated AAD Highlight Sweep across Bytes 0..32 -->
+  <g clip-path="url(#aadClip)">
+    <rect x="20" y="54" width="140" height="58" fill="url(#aadSweepGrad)" class="aad-beam" />
+  </g>
+
+  <!-- 5: 16B AuthTag (x=494..646, w=152) -->
+  <rect x="494" y="54" width="152" height="58" rx="6" fill="#1E142B" stroke="rgba(168,85,247,0.55)" />
+  <text x="570" y="78" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#F5F3FF">GCM AuthTag</text>
+  <text x="570" y="98" text-anchor="middle" class="mono" font-size="10" fill="#D8B4FE">16B Integrity</text>
+
+  <!-- 6: Variable Ciphertext (x=650..940, w=290) -->
+  <rect x="650" y="54" width="290" height="58" rx="6" fill="#1A1118" stroke="rgba(244,63,94,0.5)" />
+  <text x="795" y="78" text-anchor="middle" class="sans" font-size="12.5" font-weight="700" fill="#FFE4E6">AES-256-GCM Ciphertext</text>
+  <text x="795" y="98" text-anchor="middle" class="mono" font-size="10" fill="#FDA4AF">Variable • Vault JSON + TOTP Seed</text>
+
+  <!-- Byte Offset Axis Footer -->
+  <text x="22" y="133" class="mono" font-size="10" fill="#64748B">0x00</text>
+  <text x="124" y="133" class="mono" font-size="10" fill="#64748B">0x04</text>
+  <text x="208" y="133" class="mono" font-size="10" fill="#64748B">0x05</text>
+  <text x="350" y="133" class="mono" font-size="10" fill="#64748B">0x15</text>
+  <text x="494" y="133" class="mono" font-size="10" fill="#64748B">0x21 (33B)</text>
+  <text x="650" y="133" class="mono" font-size="10" fill="#64748B">0x31 (49B)</text>
+  <text x="940" y="133" text-anchor="end" class="mono" font-size="10" fill="#64748B">EOF</text>
+</svg>
