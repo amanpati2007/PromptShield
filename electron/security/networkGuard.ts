@@ -1,8 +1,13 @@
 import { app, type BrowserWindow, session } from 'electron';
 
+function isDevRuntime(): boolean {
+  return !app.isPackaged && process.env.NODE_ENV === 'development';
+}
+
 /**
  * Enforces 100% offline guarantees:
- * - Blocks all outbound HTTP/HTTPS/WS/FTP requests (only dev Vite localhost in dev mode).
+ * - In packaged builds, blocks ALL HTTP/HTTPS/WS/FTP traffic unconditionally (file:// only).
+ * - In development only (`!app.isPackaged && NODE_ENV === 'development'`), permits Vite localhost HMR.
  * - Denies popups, external navigations, and webview attachments.
  */
 export function installNetworkGuard(
@@ -25,8 +30,8 @@ export function installNetworkGuard(
       return;
     }
 
-    // In development only, permit Vite local dev server & HMR websocket on 127.0.0.1
-    if (!app.isPackaged && devServerOrigin) {
+    // Strictly gated to dev runtime only
+    if (isDevRuntime() && devServerOrigin) {
       const wsOrigin = devServerOrigin.replace(/^http:/, 'ws:');
       if (url.startsWith(devServerOrigin) || url.startsWith(wsOrigin)) {
         callback({ cancel: false });
@@ -49,7 +54,7 @@ export function installNetworkGuard(
   // Block navigating away from the app shell
   win.webContents.on('will-navigate', (event, targetUrl) => {
     const allowedInDev =
-      !app.isPackaged && devServerOrigin && targetUrl.startsWith(devServerOrigin);
+      isDevRuntime() && devServerOrigin && targetUrl.startsWith(devServerOrigin);
     const allowedInProd = targetUrl.startsWith('file://');
     if (!allowedInDev && !allowedInProd) {
       event.preventDefault();
@@ -62,7 +67,7 @@ export function isTrustedIpcFrame(
   devServerOrigin: string | null,
 ): boolean {
   if (!senderUrl) return false;
-  if (!app.isPackaged && devServerOrigin && senderUrl.startsWith(devServerOrigin)) {
+  if (isDevRuntime() && devServerOrigin && senderUrl.startsWith(devServerOrigin)) {
     return true;
   }
   return senderUrl.startsWith('file://');

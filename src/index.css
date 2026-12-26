@@ -24,6 +24,14 @@
   }
 }
 
+.app-drag {
+  -webkit-app-region: drag;
+}
+
+.app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
 .workbench-grid {
   background-image:
     linear-gradient(to right, rgba(148, 163, 184, 0.04) 1px, transparent 1px),

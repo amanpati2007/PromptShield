@@ -211,7 +211,7 @@ export function VaultDrawer({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
+    <div className="fixed inset-0 top-9 z-50 flex justify-end bg-black/60 backdrop-blur-xs">
       <div
         className="flex h-full w-full max-w-lg flex-col border-l border-sky-500/30 bg-[#0b111e] shadow-2xl"
         role="dialog"

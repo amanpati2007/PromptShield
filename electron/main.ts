@@ -1,5 +1,11 @@
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, type IpcMainInvokeEvent } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  ipcMain,
+  nativeImage,
+  type IpcMainInvokeEvent,
+} from 'electron';
 import type { DroppedFilePayload, MaskingMode } from '@shared/types';
 import {
   MAX_FILE_BYTES,
@@ -15,8 +21,10 @@ import { SessionController } from './security/sessionController';
 let sessionController: SessionController | null = null;
 let mainWindow: BrowserWindow | null = null;
 
+const isDevRuntime = !app.isPackaged && process.env.NODE_ENV === 'development';
+
 const devRendererUrl =
-  !app.isPackaged && process.env.ELECTRON_RENDERER_URL
+  isDevRuntime && process.env.ELECTRON_RENDERER_URL
     ? process.env.ELECTRON_RENDERER_URL
     : null;
 
@@ -285,6 +293,9 @@ function registerIpcHandlers(): void {
 }
 
 async function createMainWindow(): Promise<void> {
+  const iconPngPath = path.join(__dirname, '..', 'build', 'icon.png');
+  const appIcon = nativeImage.createFromPath(iconPngPath);
+
   const win = new BrowserWindow({
     width: 1420,
     height: 900,
@@ -293,6 +304,13 @@ async function createMainWindow(): Promise<void> {
     backgroundColor: '#090d14',
     title: 'PromptShield — Zero-Trust Local Secret Firewall',
     autoHideMenuBar: true,
+    titleBarStyle: 'hidden',
+    titleBarOverlay: {
+      color: '#07090D',
+      symbolColor: '#94A3B8',
+      height: 36,
+    },
+    icon: !appIcon.isEmpty() ? appIcon : undefined,
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

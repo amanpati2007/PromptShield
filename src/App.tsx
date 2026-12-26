@@ -10,6 +10,7 @@ import { DiffWorkbench } from './components/DiffWorkbench';
 import { FileScrubberBar } from './components/FileScrubberBar';
 import { FindingsPanel } from './components/FindingsPanel';
 import { PreSessionGate } from './components/PreSessionGate';
+import { TitleStrip } from './components/TitleStrip';
 import { VaultDrawer } from './components/VaultDrawer';
 import { WorkbenchHeader } from './components/WorkbenchHeader';
 
@@ -264,29 +265,38 @@ export default function App() {
 
   if (booting) {
     return (
-      <div className="flex h-full items-center justify-center bg-[#090d14] text-sm text-slate-400">
-        Initializing PromptShield Zero-Trust Runtime...
+      <div className="flex h-screen flex-col overflow-hidden bg-[#090d14]">
+        <TitleStrip mode={null} active={false} />
+        <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
+          Initializing PromptShield Zero-Trust Runtime...
+        </div>
       </div>
     );
   }
 
   if (!stats.active) {
     return (
-      <PreSessionGate
-        vaultStatus={vaultStatus}
-        onVaultStatusChange={setVaultStatus}
-        onEasyUnlocked={handleEasyUnlocked}
-        onStartHardMode={handleStartHardMode}
-        loading={busy}
-        justNuked={justNuked}
-        justLocked={justLocked}
-        error={error}
-      />
+      <div className="flex h-screen flex-col overflow-hidden bg-[#090d14]">
+        <TitleStrip mode={null} active={false} />
+        <div className="min-h-0 flex-1 overflow-y-auto">
+          <PreSessionGate
+            vaultStatus={vaultStatus}
+            onVaultStatusChange={setVaultStatus}
+            onEasyUnlocked={handleEasyUnlocked}
+            onStartHardMode={handleStartHardMode}
+            loading={busy}
+            justNuked={justNuked}
+            justLocked={justLocked}
+            error={error}
+          />
+        </div>
+      </div>
     );
   }
 
   return (
-    <div className="flex h-full flex-col bg-[#090d14] text-slate-100">
+    <div className="flex h-screen flex-col overflow-hidden bg-[#090d14] text-slate-100">
+      <TitleStrip mode={stats.mode} active={stats.active} />
       <WorkbenchHeader
         stats={stats}
         busy={busy}
@@ -295,7 +305,7 @@ export default function App() {
         onOpenVaultDrawer={() => setVaultOpen(true)}
       />
 
-      <main className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+      <main className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-4 lg:overflow-hidden">
         <FileScrubberBar
           maskingMode={maskingMode}
           activeFileName={scanResult?.fileName}
