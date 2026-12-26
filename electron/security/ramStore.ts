@@ -161,11 +161,16 @@ export class HardModeRamStore {
     return this.getStats();
   }
 
+  isActive(): boolean {
+    return this.active;
+  }
+
   getStats(): SessionStats {
     return {
       mode: this.mode,
       active: this.active,
       secretsInRam: this.tokenToRaw.size,
+      vaultEntryCount: 0,
       totalScans: this.totalScans,
       totalFindingsCaught: this.totalFindingsCaught,
       filesScrubbed: this.filesScrubbed,

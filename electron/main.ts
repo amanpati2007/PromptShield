@@ -7,10 +7,12 @@ import {
   saveMaskedOutputViaDialog,
   scrubDroppedFileInMemory,
 } from './files/memoryScrubber';
+import { EasyVaultStore } from './security/easyVault';
 import { installNetworkGuard, isTrustedIpcFrame } from './security/networkGuard';
 import { HardModeRamStore } from './security/ramStore';
+import { SessionController } from './security/sessionController';
 
-const ramStore = new HardModeRamStore();
+let sessionController: SessionController | null = null;
 let mainWindow: BrowserWindow | null = null;
 
 const devRendererUrl =
@@ -19,6 +21,17 @@ const devRendererUrl =
     : null;
 
 const devServerOrigin = devRendererUrl ? new URL(devRendererUrl).origin : null;
+
+function getController(): SessionController {
+  if (!sessionController) {
+    const vaultPath = path.join(app.getPath('userData'), 'vault.enc');
+    sessionController = new SessionController(
+      new HardModeRamStore(),
+      new EasyVaultStore({ vaultPath }),
+    );
+  }
+  return sessionController;
+}
 
 function assertValidMaskingMode(mode: unknown): asserts mode is MaskingMode {
   if (mode !== 'reversible' && mode !== 'redact') {
@@ -33,6 +46,12 @@ function assertTrustedSender(event: IpcMainInvokeEvent): void {
   }
 }
 
+function assertNonEmptyString(value: unknown, field: string): asserts value is string {
+  if (typeof value !== 'string' || value.length === 0) {
+    throw new Error(`${field} must be a non-empty string.`);
+  }
+}
+
 function getActiveWindow(): BrowserWindow {
   if (!mainWindow || mainWindow.isDestroyed()) {
     throw new Error('Main window is unavailable.');
@@ -41,19 +60,21 @@ function getActiveWindow(): BrowserWindow {
 }
 
 function registerIpcHandlers(): void {
+  const controller = getController();
+
   ipcMain.handle('session:getStats', (event) => {
     assertTrustedSender(event);
-    return ramStore.getStats();
+    return controller.getStats();
   });
 
   ipcMain.handle('session:startHard', (event) => {
     assertTrustedSender(event);
-    return ramStore.startHardSession();
+    return controller.startHardSession();
   });
 
   ipcMain.handle('session:nuke', (event) => {
     assertTrustedSender(event);
-    return ramStore.nuke();
+    return controller.nukeHardOrReset();
   });
 
   ipcMain.handle('scanner:scanAndMaskPrompt', (event, payload: unknown) => {
@@ -73,7 +94,7 @@ function registerIpcHandlers(): void {
     }
     assertValidMaskingMode(maskingMode);
 
-    return ramStore.scanAndCommit({
+    return controller.scanAndCommit({
       text,
       maskingMode,
       sourceKind: 'prompt',
@@ -92,7 +113,7 @@ function registerIpcHandlers(): void {
     if (Buffer.byteLength(text, 'utf-8') > MAX_FILE_BYTES) {
       throw new Error('Unmask input exceeds 5 MB safety limit.');
     }
-    return ramStore.unmask(text);
+    return controller.unmask(text);
   });
 
   ipcMain.handle('file:openAndScrub', async (event, payload: unknown) => {
@@ -104,7 +125,7 @@ function registerIpcHandlers(): void {
     assertValidMaskingMode(maskingMode);
     return openAndScrubFileViaDialog(
       getActiveWindow(),
-      ramStore,
+      controller,
       maskingMode,
     );
   });
@@ -120,7 +141,6 @@ function registerIpcHandlers(): void {
     }
     assertValidMaskingMode(raw.maskingMode);
 
-    // Electron structured clone delivers Uint8Array across IPC cleanly
     const bytes =
       raw.bytes instanceof Uint8Array
         ? raw.bytes
@@ -136,7 +156,7 @@ function registerIpcHandlers(): void {
       throw new Error('Dropped file bytes must be a Uint8Array.');
     }
 
-    return scrubDroppedFileInMemory(ramStore, {
+    return scrubDroppedFileInMemory(controller, {
       fileName: raw.fileName,
       bytes,
       maskingMode: raw.maskingMode,
@@ -166,6 +186,101 @@ function registerIpcHandlers(): void {
       maskedText,
       suggestedName,
     );
+  });
+
+  // Phase 2: Easy Mode Vault & TOTP IPC handlers
+  ipcMain.handle('easy:status', (event) => {
+    assertTrustedSender(event);
+    return controller.getEasyStatus();
+  });
+
+  ipcMain.handle('easy:beginSetup', (event, payload: unknown) => {
+    assertTrustedSender(event);
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid setup payload.');
+    }
+    const { passcode, confirmPasscode } = payload as {
+      passcode: unknown;
+      confirmPasscode: unknown;
+    };
+    if (typeof passcode !== 'string' || typeof confirmPasscode !== 'string') {
+      throw new Error('Passcode fields must be strings.');
+    }
+    return controller.beginEasySetup(passcode, confirmPasscode);
+  });
+
+  ipcMain.handle('easy:cancelSetup', (event) => {
+    assertTrustedSender(event);
+    return controller.cancelEasySetup();
+  });
+
+  ipcMain.handle('easy:completeSetup', (event, payload: unknown) => {
+    assertTrustedSender(event);
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid setup verification payload.');
+    }
+    const { totpCode } = payload as { totpCode: unknown };
+    if (typeof totpCode !== 'string') {
+      throw new Error('totpCode must be a string.');
+    }
+    return controller.completeEasySetup(totpCode);
+  });
+
+  ipcMain.handle('easy:unlock', (event, payload: unknown) => {
+    assertTrustedSender(event);
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid unlock payload.');
+    }
+    const { passcode, totpCode } = payload as {
+      passcode: unknown;
+      totpCode: unknown;
+    };
+    if (typeof passcode !== 'string' || typeof totpCode !== 'string') {
+      throw new Error('Unlock credentials must be strings.');
+    }
+    return controller.unlockEasyVault(passcode, totpCode);
+  });
+
+  ipcMain.handle('easy:reset', (event, payload: unknown) => {
+    assertTrustedSender(event);
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid vault reset payload.');
+    }
+    const { confirmationText } = payload as { confirmationText: unknown };
+    if (typeof confirmationText !== 'string') {
+      throw new Error('confirmationText must be a string.');
+    }
+    return controller.resetEasyVault(confirmationText);
+  });
+
+  ipcMain.handle('easy:lock', (event) => {
+    assertTrustedSender(event);
+    return controller.lockEasySession();
+  });
+
+  ipcMain.handle('vault:list', (event) => {
+    assertTrustedSender(event);
+    return controller.listVaultEntries();
+  });
+
+  ipcMain.handle('vault:reveal', (event, payload: unknown) => {
+    assertTrustedSender(event);
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid reveal payload.');
+    }
+    const { id } = payload as { id: unknown };
+    assertNonEmptyString(id, 'id');
+    return controller.revealVaultEntry(id);
+  });
+
+  ipcMain.handle('vault:delete', (event, payload: unknown) => {
+    assertTrustedSender(event);
+    if (!payload || typeof payload !== 'object') {
+      throw new Error('Invalid delete payload.');
+    }
+    const { id } = payload as { id: unknown };
+    assertNonEmptyString(id, 'id');
+    return controller.deleteVaultEntry(id);
   });
 }
 
@@ -210,11 +325,11 @@ app.whenReady().then(async () => {
 });
 
 app.on('before-quit', () => {
-  ramStore.nuke();
+  sessionController?.wipeAllMemory();
 });
 
 app.on('window-all-closed', () => {
-  ramStore.nuke();
+  sessionController?.wipeAllMemory();
   if (process.platform !== 'darwin') {
     app.quit();
   }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type {
+  EasyVaultStatus,
   MaskingMode,
   ScanResult,
   SessionStats,
@@ -9,12 +10,14 @@ import { DiffWorkbench } from './components/DiffWorkbench';
 import { FileScrubberBar } from './components/FileScrubberBar';
 import { FindingsPanel } from './components/FindingsPanel';
 import { PreSessionGate } from './components/PreSessionGate';
+import { VaultDrawer } from './components/VaultDrawer';
 import { WorkbenchHeader } from './components/WorkbenchHeader';
 
 const EMPTY_STATS: SessionStats = {
   mode: null,
   active: false,
   secretsInRam: 0,
+  vaultEntryCount: 0,
   totalScans: 0,
   totalFindingsCaught: 0,
   filesScrubbed: 0,
@@ -23,11 +26,23 @@ const EMPTY_STATS: SessionStats = {
   recentEvents: [],
 };
 
+const DEFAULT_VAULT_STATUS: EasyVaultStatus = {
+  exists: false,
+  lockedOutUntil: null,
+  failedAttempts: 0,
+  maxAttempts: 5,
+  hasPendingSetup: false,
+};
+
 export default function App() {
   const [stats, setStats] = useState<SessionStats>(EMPTY_STATS);
+  const [vaultStatus, setVaultStatus] = useState<EasyVaultStatus>(
+    DEFAULT_VAULT_STATUS,
+  );
   const [booting, setBooting] = useState(true);
   const [busy, setBusy] = useState(false);
   const [justNuked, setJustNuked] = useState(false);
+  const [justLocked, setJustLocked] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState<string | null>(null);
 
@@ -36,14 +51,18 @@ export default function App() {
   const [scanResult, setScanResult] = useState<ScanResult | null>(null);
   const [unmaskInput, setUnmaskInput] = useState('');
   const [unmaskResult, setUnmaskResult] = useState<UnmaskResult | null>(null);
+  const [vaultOpen, setVaultOpen] = useState(false);
 
   useEffect(() => {
     let mounted = true;
-    window.promptShield
-      .getSessionStats()
-      .then((initialStats) => {
+    Promise.all([
+      window.promptShield.getSessionStats(),
+      window.promptShield.getEasyVaultStatus(),
+    ])
+      .then(([initialStats, initialVaultStatus]) => {
         if (mounted) {
           setStats(initialStats);
+          setVaultStatus(initialVaultStatus);
         }
       })
       .catch((err) => {
@@ -63,10 +82,20 @@ export default function App() {
     };
   }, []);
 
+  const clearWorkbenchState = () => {
+    setRawInput('');
+    setScanResult(null);
+    setUnmaskInput('');
+    setUnmaskResult(null);
+    setStatusBanner(null);
+    setVaultOpen(false);
+  };
+
   const handleStartHardMode = async () => {
     setBusy(true);
     setError(null);
     setJustNuked(false);
+    setJustLocked(false);
     try {
       const nextStats = await window.promptShield.startHardSession();
       setStats(nextStats);
@@ -79,21 +108,47 @@ export default function App() {
     }
   };
 
+  const handleEasyUnlocked = (nextStats: SessionStats) => {
+    setError(null);
+    setJustNuked(false);
+    setJustLocked(false);
+    setStats(nextStats);
+  };
+
   const handleNukeSession = async () => {
     setBusy(true);
     setError(null);
     try {
       const wipedStats = await window.promptShield.nukeSession();
-      setRawInput('');
-      setScanResult(null);
-      setUnmaskInput('');
-      setUnmaskResult(null);
-      setStatusBanner(null);
+      clearWorkbenchState();
       setStats(wipedStats);
+      setJustLocked(false);
       setJustNuked(true);
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to wipe RAM session.',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleLockEasySession = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      // Close drawer immediately before locking so VaultDrawer clears revealed secrets & timers
+      setVaultOpen(false);
+      const lockedStats = await window.promptShield.lockEasySession();
+      const latestStatus = await window.promptShield.getEasyVaultStatus();
+      clearWorkbenchState();
+      setStats(lockedStats);
+      setVaultStatus(latestStatus);
+      setJustNuked(false);
+      setJustLocked(true);
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : 'Failed to lock encrypted vault.',
       );
     } finally {
       setBusy(false);
@@ -218,9 +273,13 @@ export default function App() {
   if (!stats.active) {
     return (
       <PreSessionGate
+        vaultStatus={vaultStatus}
+        onVaultStatusChange={setVaultStatus}
+        onEasyUnlocked={handleEasyUnlocked}
         onStartHardMode={handleStartHardMode}
         loading={busy}
         justNuked={justNuked}
+        justLocked={justLocked}
         error={error}
       />
     );
@@ -230,8 +289,10 @@ export default function App() {
     <div className="flex h-full flex-col bg-[#090d14] text-slate-100">
       <WorkbenchHeader
         stats={stats}
-        nuking={busy}
+        busy={busy}
         onNukeSession={handleNukeSession}
+        onLockEasySession={handleLockEasySession}
+        onOpenVaultDrawer={() => setVaultOpen(true)}
       />
 
       <main className="flex min-h-0 flex-1 flex-col gap-3 p-4">
@@ -285,6 +346,15 @@ export default function App() {
           />
         </div>
       </main>
+
+      {stats.mode === 'easy' && (
+        <VaultDrawer
+          isOpen={vaultOpen}
+          entriesCount={stats.vaultEntryCount}
+          onClose={() => setVaultOpen(false)}
+          onStatsUpdated={(_entries, nextStats) => setStats(nextStats)}
+        />
+      )}
     </div>
   );
 }

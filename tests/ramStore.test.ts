@@ -61,7 +61,7 @@ describe('HardModeRamStore & In-Memory File Scrubber', () => {
     expect(nuked.recentEvents).toHaveLength(0);
   });
 
-  it('validates supported file formats, rejects binaries & >5 MB files, and scrubs dropped bytes in RAM', () => {
+  it('validates supported file formats, rejects binaries & >5 MB files, and scrubs dropped bytes in RAM', async () => {
     expect(resolveSupportedFormat('.env')).toBe('env');
     expect(resolveSupportedFormat('.env.production')).toBe('env');
     expect(resolveSupportedFormat('data.json')).toBe('json');
@@ -75,7 +75,7 @@ describe('HardModeRamStore & In-Memory File Scrubber', () => {
     const envBytes = new TextEncoder().encode(
       'AWS_KEY=AKIAIOSFODNN7EXAMPLE\nPAN=ABCDE1234F\n',
     );
-    const resp = scrubDroppedFileInMemory(store, {
+    const resp = await scrubDroppedFileInMemory(store, {
       fileName: '.env.local',
       bytes: envBytes,
       maskingMode: 'reversible',
@@ -88,7 +88,7 @@ describe('HardModeRamStore & In-Memory File Scrubber', () => {
     expect(resp.stats.secretsInRam).toBe(2);
 
     // Reject binary NUL bytes
-    const binResp = scrubDroppedFileInMemory(store, {
+    const binResp = await scrubDroppedFileInMemory(store, {
       fileName: 'binary.txt',
       bytes: new Uint8Array([0x41, 0x00, 0x42]),
       maskingMode: 'reversible',
@@ -98,7 +98,7 @@ describe('HardModeRamStore & In-Memory File Scrubber', () => {
     // Reject oversized buffer (> 5 MB)
     const bigBuf = new Uint8Array(MAX_FILE_BYTES + 1);
     bigBuf.fill(0x61);
-    const bigResp = scrubDroppedFileInMemory(store, {
+    const bigResp = await scrubDroppedFileInMemory(store, {
       fileName: 'huge.txt',
       bytes: bigBuf,
       maskingMode: 'reversible',

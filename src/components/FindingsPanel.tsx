@@ -224,7 +224,10 @@ export function FindingsPanel({
               <code className="rounded bg-slate-800 px-1 text-sky-300">
                 [API_KEY_1]
               </code>{' '}
-              to restore original values locally from Main Process RAM.
+              to restore original values locally from{' '}
+              {stats.mode === 'easy'
+                ? 'your unlocked Encrypted Vault.'
+                : 'Main Process RAM.'}
             </p>
 
             <textarea

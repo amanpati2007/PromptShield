@@ -5,7 +5,7 @@ import type {
   MaskingMode,
   SupportedFileFormat,
 } from '@shared/types';
-import type { HardModeRamStore } from '../security/ramStore';
+import type { SessionScannerTarget } from '../security/sessionController';
 
 export const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5 MB strict memory cap
 
@@ -45,25 +45,25 @@ export function decodeAndValidateTextBytes(bytes: Uint8Array): string {
   return new TextDecoder('utf-8', { fatal: false }).decode(bytes);
 }
 
-export function scrubBytesInMemory(
-  ramStore: HardModeRamStore,
+export async function scrubBytesInMemory(
+  session: SessionScannerTarget,
   fileName: string,
   bytes: Uint8Array,
   maskingMode: MaskingMode,
-): FileOpenScrubResponse {
+): Promise<FileOpenScrubResponse> {
   const safeName = path.basename(fileName || 'dropped-file');
   const format = resolveSupportedFormat(safeName);
   if (!format) {
     return {
       canceled: false,
       error: `Unsupported file "${safeName}". Allowed formats: .env, .txt, .json, .csv.`,
-      stats: ramStore.getStats(),
+      stats: session.getStats(),
     };
   }
 
   try {
     const text = decodeAndValidateTextBytes(bytes);
-    const { result, stats } = ramStore.scanAndCommit({
+    const { result, stats } = await session.scanAndCommit({
       text,
       maskingMode,
       sourceKind: 'file',
@@ -79,17 +79,17 @@ export function scrubBytesInMemory(
     return {
       canceled: false,
       error: err instanceof Error ? err.message : 'Failed to scrub file in memory.',
-      stats: ramStore.getStats(),
+      stats: session.getStats(),
     };
   }
 }
 
 export function scrubDroppedFileInMemory(
-  ramStore: HardModeRamStore,
+  session: SessionScannerTarget,
   payload: DroppedFilePayload,
-): FileOpenScrubResponse {
+): Promise<FileOpenScrubResponse> {
   return scrubBytesInMemory(
-    ramStore,
+    session,
     payload.fileName,
     payload.bytes,
     payload.maskingMode,

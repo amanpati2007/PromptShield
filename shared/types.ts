@@ -64,7 +64,14 @@ export interface UnmaskResult {
 export interface AuditEvent {
   id: string;
   timestamp: number;
-  action: 'SESSION_START' | 'SCAN_PROMPT' | 'SCRUB_FILE' | 'UNMASK' | 'NUKE';
+  action:
+    | 'SESSION_START'
+    | 'SCAN_PROMPT'
+    | 'SCRUB_FILE'
+    | 'UNMASK'
+    | 'NUKE'
+    | 'LOCK'
+    | 'VAULT_DELETE';
   sourceLabel: string;
   findingCount: number;
   riskScore: number;
@@ -75,6 +82,7 @@ export interface SessionStats {
   mode: SessionMode | null;
   active: boolean;
   secretsInRam: number;
+  vaultEntryCount: number;
   totalScans: number;
   totalFindingsCaught: number;
   filesScrubbed: number;
@@ -102,6 +110,43 @@ export interface SaveMaskedResponse {
   error?: string;
 }
 
+export interface EasyVaultStatus {
+  exists: boolean;
+  lockedOutUntil: number | null;
+  failedAttempts: number;
+  maxAttempts: number;
+  hasPendingSetup: boolean;
+}
+
+export interface EasySetupChallenge {
+  qrDataUrl: string;
+  manualSecret: string;
+  otpauthUri: string;
+}
+
+export interface EasyUnlockResult {
+  ok: boolean;
+  error?: string;
+  retryAfterSeconds?: number;
+  status: EasyVaultStatus;
+  stats?: SessionStats;
+}
+
+export interface VaultEntryMetadata {
+  id: string;
+  category: SecretCategory;
+  token: string;
+  preview: string;
+  label: string;
+  sourceFile?: string;
+  savedAt: number;
+}
+
+export interface RevealVaultEntryResponse {
+  id: string;
+  rawValue: string;
+}
+
 export interface PromptShieldApi {
   getSessionStats: () => Promise<SessionStats>;
   startHardSession: () => Promise<SessionStats>;
@@ -117,4 +162,24 @@ export interface PromptShieldApi {
     result: UnmaskResult;
     stats: SessionStats;
   }>;
+
+  // Phase 2: Easy Mode Encrypted Vault & TOTP 2FA
+  getEasyVaultStatus: () => Promise<EasyVaultStatus>;
+  beginEasySetup: (
+    passcode: string,
+    confirmPasscode: string,
+  ) => Promise<EasySetupChallenge>;
+  cancelEasySetup: () => Promise<EasyVaultStatus>;
+  completeEasySetup: (totpCode: string) => Promise<EasyUnlockResult>;
+  unlockEasyVault: (
+    passcode: string,
+    totpCode: string,
+  ) => Promise<EasyUnlockResult>;
+  resetEasyVault: (confirmationText: string) => Promise<EasyVaultStatus>;
+  lockEasySession: () => Promise<SessionStats>;
+  listVaultEntries: () => Promise<VaultEntryMetadata[]>;
+  revealVaultEntry: (id: string) => Promise<RevealVaultEntryResponse>;
+  deleteVaultEntry: (
+    id: string,
+  ) => Promise<{ entries: VaultEntryMetadata[]; stats: SessionStats }>;
 }

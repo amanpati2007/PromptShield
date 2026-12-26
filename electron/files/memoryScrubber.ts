@@ -7,7 +7,7 @@ import type {
   MaskingMode,
   SaveMaskedResponse,
 } from '@shared/types';
-import type { HardModeRamStore } from '../security/ramStore';
+import type { SessionScannerTarget } from '../security/sessionController';
 import {
   MAX_FILE_BYTES,
   resolveSupportedFormat,
@@ -19,7 +19,7 @@ export { MAX_FILE_BYTES, resolveSupportedFormat, scrubDroppedFileInMemory };
 
 export async function openAndScrubFileViaDialog(
   win: BrowserWindow,
-  ramStore: HardModeRamStore,
+  session: SessionScannerTarget,
   maskingMode: MaskingMode,
 ): Promise<FileOpenScrubResponse> {
   const picked = await dialog.showOpenDialog(win, {
@@ -35,7 +35,7 @@ export async function openAndScrubFileViaDialog(
   });
 
   if (picked.canceled || picked.filePaths.length === 0) {
-    return { canceled: true, stats: ramStore.getStats() };
+    return { canceled: true, stats: session.getStats() };
   }
 
   const filePath = picked.filePaths[0];
@@ -45,7 +45,7 @@ export async function openAndScrubFileViaDialog(
     return {
       canceled: false,
       error: `Unsupported file "${fileName}". Allowed formats: .env, .txt, .json, .csv.`,
-      stats: ramStore.getStats(),
+      stats: session.getStats(),
     };
   }
 
@@ -58,14 +58,14 @@ export async function openAndScrubFileViaDialog(
           stat.size /
           (1024 * 1024)
         ).toFixed(2)} MB).`,
-        stats: ramStore.getStats(),
+        stats: session.getStats(),
       };
     }
 
     // Read straight into Node Buffer in RAM — zero temp copies written to disk
     let rawBuffer: Buffer | null = await fs.readFile(filePath);
     try {
-      return scrubBytesInMemory(ramStore, fileName, rawBuffer, maskingMode);
+      return await scrubBytesInMemory(session, fileName, rawBuffer, maskingMode);
     } finally {
       rawBuffer.fill(0);
       rawBuffer = null;
@@ -74,7 +74,7 @@ export async function openAndScrubFileViaDialog(
     return {
       canceled: false,
       error: err instanceof Error ? err.message : 'Failed to scrub file in memory.',
-      stats: ramStore.getStats(),
+      stats: session.getStats(),
     };
   }
 }
